@@ -9,6 +9,11 @@ Upstream 3.7.1 plus the fork changes below. The fork now has its own version lin
 - Android: `logoutUser()` keeps the event listener, as iOS does, so unread and conversation events keep coming.
 - The legacy `unreadMessagesCountStream` emits each count once; it was fed by both native callbacks.
 - The channel key is no longer printed on initialize.
+- Native logs (iOS `print`, Android `println` / `Log`) run only in debug builds of the host app.
+- `AuthenticationFailed.isJwtExpired` comes from the last JWT's `exp` claim, so it is correct in every device language; Android also reports the SDK's `ZendeskJwtExpiredException`.
+- Android events carry the SDK's real data (conversation id, agent id, action name, extension and article URLs, campaign and proactive message ids, event timestamps) instead of empty placeholders, and `conversationWithAgentAssigned` is emitted.
+- Android: `initialize` uses the application context, so it also works with no Activity attached.
+- A missing channel key returns `invalid_argument` instead of crashing natively.
 - CI runs on every push and pull request, not only on `main` / `master`.
 
 ## 3.6.2 (HelloApp fork)

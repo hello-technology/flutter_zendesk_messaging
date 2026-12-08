@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zendesk_messaging/zendesk_messaging.dart';
@@ -383,6 +385,52 @@ void main() {
       await pumpEventQueue();
 
       expect(taps, isEmpty);
+    });
+  });
+
+  group('Authentication failed events', () {
+    String jwtExpiringAt(int exp) {
+      String encode(Object value) =>
+          base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+      return '${encode({'alg': 'HS256'})}.${encode({'exp': exp})}.signature';
+    }
+
+    int secondsFromNow(int seconds) =>
+        DateTime.now().millisecondsSinceEpoch ~/ 1000 + seconds;
+
+    Future<AuthenticationFailed> failAfterLoginWith(String jwt) async {
+      await ZendeskMessaging.initialize(
+        androidChannelKey: 'android_key',
+        iosChannelKey: 'ios_key',
+      );
+      await ZendeskMessaging.loginUser(jwt: jwt);
+
+      final events = <ZendeskEvent>[];
+      final subscription = ZendeskMessaging.eventStream.listen(events.add);
+      addTearDown(subscription.cancel);
+
+      await simulateNative('zendesk_event', {
+        'type': 'authenticationFailed',
+        'timestamp': 0,
+        'errorCode': 'authentication_failed',
+        'errorMessage': 'رسالة بلغة الجهاز',
+        'isJwtExpired': false,
+      });
+      await pumpEventQueue();
+      return events.single as AuthenticationFailed;
+    }
+
+    test('is marked expired when the last JWT has expired', () async {
+      final event = await failAfterLoginWith(jwtExpiringAt(secondsFromNow(-60)));
+
+      expect(event.isJwtExpired, isTrue);
+      expect(event.errorMessage, 'رسالة بلغة الجهاز');
+    });
+
+    test('is not marked expired when the last JWT is still valid', () async {
+      final event = await failAfterLoginWith(jwtExpiringAt(secondsFromNow(600)));
+
+      expect(event.isJwtExpired, isFalse);
     });
   });
 

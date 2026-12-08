@@ -3,6 +3,7 @@ package com.chyiiiiiiiiiiiiii.zendesk_messaging
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -26,6 +27,8 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         channel = MethodChannel(flutterPluginBinding.binaryMessenger, "zendesk_messaging")
         channel.setMethodCallHandler(this)
         applicationContext = flutterPluginBinding.applicationContext
+        debugLoggingEnabled =
+            (flutterPluginBinding.applicationContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         zendeskMessaging = ZendeskMessaging(this, channel)
         (applicationContext as? Application)
             ?.registerActivityLifecycleCallbacks(zendeskMessaging.sdkActivityTracker)
@@ -34,13 +37,17 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "initialize" -> {
-                val channelKey = call.argument<String>("channelKey")!!
+                val channelKey = call.argument<String>("channelKey")
+                if (channelKey.isNullOrEmpty()) {
+                    result.error("invalid_argument", "channelKey is required", null)
+                    return
+                }
                 zendeskMessaging.initialize(channelKey, result)
             }
 
             "show" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -50,7 +57,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "showConversation" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -69,7 +76,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "showConversationList" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -79,7 +86,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "startNewConversation" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -97,7 +104,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "loginUser" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -112,7 +119,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "logoutUser" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -121,7 +128,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "getCurrentUser" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -130,7 +137,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "getUnreadMessageCount" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -139,7 +146,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "getUnreadMessageCountForConversation" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -153,7 +160,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "listenUnreadMessages" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -162,15 +169,15 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     zendeskMessaging.listenMessageCountChanged()
                     result.success(null)
                 } catch (err: Throwable) {
-                    println("$tag - ZendeskMessaging::listen unread Messages error")
-                    println(err.message)
+                    debugLog("$tag - ZendeskMessaging::listen unread Messages error")
+                    debugLog(err.message)
                     result.error("listen_unread_messages_error", err.message, null)
                 }
             }
 
             "getConnectionStatus" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -179,7 +186,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "setConversationTags" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -191,15 +198,15 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     zendeskMessaging.setConversationTags(tags)
                     result.success(null)
                 } catch (err: Throwable) {
-                    println("$tag - ZendeskMessaging::setConversationTags invalid arguments. {'tags': '<your_tags>'} expected !")
-                    println(err.message)
+                    debugLog("$tag - ZendeskMessaging::setConversationTags invalid arguments. {'tags': '<your_tags>'} expected !")
+                    debugLog(err.message)
                     result.error("set_conversation_tags_error", err.message, null)
                 }
             }
 
             "clearConversationTags" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -209,7 +216,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "setConversationFields" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -221,15 +228,15 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     zendeskMessaging.setConversationFields(fields)
                     result.success(null)
                 } catch (err: Throwable) {
-                    println("$tag - ZendeskMessaging::setConversationFields invalid arguments. {'fields': Map<String, String>}. expected !")
-                    println(err.message)
+                    debugLog("$tag - ZendeskMessaging::setConversationFields invalid arguments. {'fields': Map<String, String>}. expected !")
+                    debugLog(err.message)
                     result.error("set_conversation_fields_error", err.message, null)
                 }
             }
 
             "clearConversationFields" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -239,7 +246,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "invalidate" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK is already on an invalid state")
+                    debugLog("$tag - Zendesk SDK is already on an invalid state")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -263,7 +270,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     zendeskMessaging.setLocale(locale)
                     result.success(null)
                 } catch (err: Throwable) {
-                    println("$tag - setLocale error: ${err.message}")
+                    debugLog("$tag - setLocale error: ${err.message}")
                     result.error("set_locale_error", err.message, null)
                 }
             }
@@ -294,7 +301,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
             "updatePushNotificationToken" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -307,7 +314,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     zendeskMessaging.updatePushNotificationToken(token)
                     result.success(null)
                 } catch (err: Throwable) {
-                    println("$tag - updatePushNotificationToken error: ${err.message}")
+                    debugLog("$tag - updatePushNotificationToken error: ${err.message}")
                     result.error("push_token_error", err.message, null)
                 }
             }
@@ -325,7 +332,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     val responsibility = zendeskMessaging.shouldBeDisplayed(stringData)
                     result.success(responsibility)
                 } catch (err: Throwable) {
-                    println("$tag - shouldBeDisplayed error: ${err.message}")
+                    debugLog("$tag - shouldBeDisplayed error: ${err.message}")
                     result.error("should_be_displayed_error", err.message, null)
                 }
             }
@@ -351,14 +358,14 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     val handled = zendeskMessaging.handleNotification(context, stringData)
                     result.success(handled)
                 } catch (err: Throwable) {
-                    println("$tag - handleNotification error: ${err.message}")
+                    debugLog("$tag - handleNotification error: ${err.message}")
                     result.error("handle_notification_error", err.message, null)
                 }
             }
 
             "handleNotificationTap" -> {
                 if (!isInitialized) {
-                    println("$tag - Zendesk SDK needs to be initialized first")
+                    debugLog("$tag - Zendesk SDK needs to be initialized first")
                     reportNotInitializedFlutterError(result)
                     return
                 }
@@ -378,7 +385,7 @@ class ZendeskMessagingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     zendeskMessaging.handleNotificationTap(context, stringData)
                     result.success(null)
                 } catch (err: Throwable) {
-                    println("$tag - handleNotificationTap error: ${err.message}")
+                    debugLog("$tag - handleNotificationTap error: ${err.message}")
                     result.error("handle_notification_tap_error", err.message, null)
                 }
             }

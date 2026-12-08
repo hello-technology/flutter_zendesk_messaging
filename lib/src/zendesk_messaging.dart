@@ -9,6 +9,7 @@ import 'enums/push_responsibility.dart';
 import 'enums/view_mode.dart';
 import 'events/event_parser.dart';
 import 'events/zendesk_event.dart';
+import 'jwt_expiry.dart';
 import 'models/zendesk_login_response.dart';
 import 'models/zendesk_user.dart';
 import 'zendesk_messaging_config.dart';
@@ -64,6 +65,10 @@ class ZendeskMessaging {
   ZendeskMessaging._();
 
   static const MethodChannel _channel = MethodChannel('zendesk_messaging');
+
+  // The native SDKs describe an expired JWT in the device language, so the
+  // token's own `exp` claim decides it.
+  static String? _lastJwt;
 
   // Stream controllers
   static final StreamController<int> _unreadMessagesCountController =
@@ -182,6 +187,7 @@ class ZendeskMessaging {
   ///
   /// Throws [PlatformException] if invalidation fails.
   static Future<void> invalidate() async {
+    _lastJwt = null;
     try {
       await _channel.invokeMethod('invalidate');
       ZendeskMessagingConfig.log('SDK invalidated');
@@ -344,6 +350,7 @@ class ZendeskMessaging {
       throw ArgumentError('JWT cannot be empty');
     }
 
+    _lastJwt = jwt;
     try {
       final result = await _channel.invokeMethod('loginUser', {'jwt': jwt});
       final arguments = result == null
@@ -367,6 +374,7 @@ class ZendeskMessaging {
   ///
   /// Throws [PlatformException] if logout fails.
   static Future<void> logoutUser() async {
+    _lastJwt = null;
     try {
       await _channel.invokeMethod('logoutUser');
       ZendeskMessagingConfig.log('User logged out');
@@ -962,9 +970,25 @@ class ZendeskMessaging {
         // New event system
         final event = ZendeskEventParser.parse(arguments);
         if (event != null) {
-          _eventController.add(event);
+          _eventController.add(_withJwtExpiry(event));
         }
     }
+  }
+
+  static ZendeskEvent _withJwtExpiry(ZendeskEvent event) {
+    final jwt = _lastJwt;
+    if (event is! AuthenticationFailed ||
+        event.isJwtExpired ||
+        jwt == null ||
+        !isJwtExpired(jwt, DateTime.now())) {
+      return event;
+    }
+    return AuthenticationFailed(
+      timestamp: event.timestamp,
+      errorCode: event.errorCode,
+      errorMessage: event.errorMessage,
+      isJwtExpired: true,
+    );
   }
 
   /// Closes the event streams. Call only when the plugin is no longer used.

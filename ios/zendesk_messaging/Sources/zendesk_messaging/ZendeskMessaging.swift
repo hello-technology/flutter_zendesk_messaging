@@ -41,7 +41,7 @@ public class ZendeskMessaging: NSObject {
             DispatchQueue.main.async {
                 if case let .failure(error) = result {
                     self.zendeskPlugin?.isInitialized = false
-                    print("\(self.TAG) - initialize failure - \(error.localizedDescription)\n")
+                    debugLog("\(self.TAG) - initialize failure - \(error.localizedDescription)\n")
                     flutterResult(FlutterError(
                         code: "initialize_error",
                         message: error.localizedDescription,
@@ -50,7 +50,7 @@ public class ZendeskMessaging: NSObject {
                 } else {
                     self.zendeskPlugin?.isInitialized = true
                     self.applyLinkDelegate()
-                    print("\(self.TAG) - initialize success")
+                    debugLog("\(self.TAG) - initialize success")
                     flutterResult(nil)
                 }
             }
@@ -65,7 +65,7 @@ public class ZendeskMessaging: NSObject {
         Zendesk.invalidate(true)
         self.zendeskPlugin?.isInitialized = false
         self.zendeskPlugin?.isLoggedIn = false
-        print("\(self.TAG) - invalidate")
+        debugLog("\(self.TAG) - invalidate")
     }
 
     // ============================================================================
@@ -77,7 +77,7 @@ public class ZendeskMessaging: NSObject {
             .showMostRecentConversation(exitAction: resolveExitAction(exitAction))
         )
         present(viewController, on: rootViewController, viewMode: viewMode, flutterResult: flutterResult)
-        print("\(self.TAG) - show")
+        debugLog("\(self.TAG) - show")
     }
 
     func showConversation(conversationId: String, rootViewController: UIViewController?, viewMode: String?, exitAction: String?, isClosed: Bool, flutterResult: @escaping FlutterResult) {
@@ -85,13 +85,13 @@ public class ZendeskMessaging: NSObject {
             .showConversation(conversationId: conversationId, exitAction: resolveExitAction(exitAction))
         )
         present(viewController, on: rootViewController, viewMode: viewMode, readOnly: isClosed, flutterResult: flutterResult)
-        print("\(self.TAG) - showConversation: \(conversationId) (isClosed: \(isClosed))")
+        debugLog("\(self.TAG) - showConversation: \(conversationId) (isClosed: \(isClosed))")
     }
 
     func showConversationList(rootViewController: UIViewController?, viewMode: String?, flutterResult: @escaping FlutterResult) {
         let viewController = Zendesk.instance?.messaging?.messagingViewController(.showConversationList)
         present(viewController, on: rootViewController, viewMode: viewMode, flutterResult: flutterResult)
-        print("\(self.TAG) - showConversationList")
+        debugLog("\(self.TAG) - showConversationList")
     }
 
     func startNewConversation(rootViewController: UIViewController?, viewMode: String?, exitAction: String?, flutterResult: @escaping FlutterResult) {
@@ -99,7 +99,7 @@ public class ZendeskMessaging: NSObject {
             .showNewConversation(exitAction: resolveExitAction(exitAction))
         )
         present(viewController, on: rootViewController, viewMode: viewMode, flutterResult: flutterResult)
-        print("\(self.TAG) - startNewConversation")
+        debugLog("\(self.TAG) - startNewConversation")
     }
 
     private func resolveExitAction(_ exitAction: String?) -> ZendeskSDK.ExitAction {
@@ -117,7 +117,7 @@ public class ZendeskMessaging: NSObject {
 
     private func present(_ viewController: UIViewController?, on rootViewController: UIViewController?, viewMode: String?, readOnly: Bool = false, flutterResult: @escaping FlutterResult) {
         guard let viewController = viewController else {
-            print("\(self.TAG) - Unable to create Zendesk messaging view controller")
+            debugLog("\(self.TAG) - Unable to create Zendesk messaging view controller")
             flutterResult(FlutterError(
                 code: "show_error",
                 message: "Unable to create Zendesk messaging view controller",
@@ -126,7 +126,7 @@ public class ZendeskMessaging: NSObject {
             return
         }
         guard let rootViewController = rootViewController else {
-            print("\(self.TAG) - Root view controller is nil")
+            debugLog("\(self.TAG) - Root view controller is nil")
             flutterResult(FlutterError(
                 code: "show_error",
                 message: "Root view controller is nil",
@@ -174,7 +174,7 @@ public class ZendeskMessaging: NSObject {
 
     private func retryReadOnly(in vc: UIViewController, attemptsLeft: Int) {
         guard attemptsLeft > 0 else {
-            print("[ZendeskMessaging] retryReadOnly — gave up after all attempts")
+            debugLog("[ZendeskMessaging] retryReadOnly — gave up after all attempts")
             return
         }
         if tryReadOnly(in: vc) { return }
@@ -199,17 +199,17 @@ public class ZendeskMessaging: NSObject {
     private func applyReadOnly(to rootView: UIView, vc: UIViewController) -> Bool {
         // Strategy 1 – UITextField (SwiftUI / newer Zendesk SDK)
         if let field = findFirstTextField(in: rootView) {
-            print("[ZendeskMessaging] strategy=UITextField in \(type(of: vc))")
+            debugLog("[ZendeskMessaging] strategy=UITextField in \(type(of: vc))")
             return hideComposerContainer(of: field, rootView: rootView)
         }
         // Strategy 2 – UITextView isEditable (UIKit / older SDK)
         if let tv = findFirstEditableTextView(in: rootView) {
-            print("[ZendeskMessaging] strategy=UITextView in \(type(of: vc))")
+            debugLog("[ZendeskMessaging] strategy=UITextView in \(type(of: vc))")
             return hideComposerContainer(of: tv, rootView: rootView)
         }
         // Strategy 3 – position-based: bottom-most small interactive view
         if let bottomView = findBottomComposerView(in: rootView) {
-            print("[ZendeskMessaging] strategy=positionBased \(type(of: bottomView)) h=\(Int(bottomView.bounds.height))")
+            debugLog("[ZendeskMessaging] strategy=positionBased \(type(of: bottomView)) h=\(Int(bottomView.bounds.height))")
             bottomView.alpha = 0
             bottomView.isUserInteractionEnabled = false
             return true
@@ -233,7 +233,7 @@ public class ZendeskMessaging: NSObject {
         }
         target.alpha = 0
         target.isUserInteractionEnabled = false
-        print("[ZendeskMessaging] hideComposerContainer — hid \(type(of: target)) h=\(Int(target.bounds.height))")
+        debugLog("[ZendeskMessaging] hideComposerContainer — hid \(type(of: target)) h=\(Int(target.bounds.height))")
         return true
     }
 
@@ -297,17 +297,17 @@ public class ZendeskMessaging: NSObject {
         }
         navController.dismiss(animated: false)
         messagingNavController = nil
-        print("\(self.TAG) - messaging dismissed on background")
+        debugLog("\(self.TAG) - messaging dismissed on background")
     }
 
     func setConversationTags(tags: [String]) {
         Zendesk.instance?.messaging?.setConversationTags(tags)
-        print("\(self.TAG) - setConversationTags: \(tags)")
+        debugLog("\(self.TAG) - setConversationTags: \(tags)")
     }
 
     func clearConversationTags() {
         Zendesk.instance?.messaging?.clearConversationTags()
-        print("\(self.TAG) - clearConversationTags")
+        debugLog("\(self.TAG) - clearConversationTags")
     }
 
     func loginUser(jwt: String, flutterResult: @escaping FlutterResult) {
@@ -321,9 +321,9 @@ public class ZendeskMessaging: NSObject {
                         "externalId": user.externalId,
                         "authenticationType": self.getAuthenticationType(user: user)
                     ])
-                    print("\(self.TAG) - loginUser success")
+                    debugLog("\(self.TAG) - loginUser success")
                 case .failure(let error):
-                    print("\(self.TAG) - login failure - \(error.localizedDescription)\n")
+                    debugLog("\(self.TAG) - login failure - \(error.localizedDescription)\n")
                     flutterResult(FlutterError(
                         code: "login_error",
                         message: error.localizedDescription,
@@ -341,9 +341,9 @@ public class ZendeskMessaging: NSObject {
                 case .success:
                     self.zendeskPlugin?.isLoggedIn = false
                     flutterResult(nil)
-                    print("\(self.TAG) - logoutUser success")
+                    debugLog("\(self.TAG) - logoutUser success")
                 case .failure(let error):
-                    print("\(self.TAG) - logout failure - \(error.localizedDescription)\n")
+                    debugLog("\(self.TAG) - logout failure - \(error.localizedDescription)\n")
                     flutterResult(FlutterError(
                         code: "logout_error",
                         message: error.localizedDescription,
@@ -393,7 +393,7 @@ public class ZendeskMessaging: NSObject {
         Zendesk.instance?.addEventObserver(self, { event in
             self.handleZendeskEvent(event: event)
         })
-        print("\(self.TAG) - listenMessageCountChanged - Event observer added")
+        debugLog("\(self.TAG) - listenMessageCountChanged - Event observer added")
     }
 
     private func handleZendeskEvent(event: ZendeskSDK.ZendeskEvent) {
@@ -513,18 +513,18 @@ public class ZendeskMessaging: NSObject {
             )
 
         @unknown default:
-            print("\(self.TAG) - Unknown event type")
+            debugLog("\(self.TAG) - Unknown event type")
         }
     }
 
     func setConversationFields(fields: [String: String]) {
         Zendesk.instance?.messaging?.setConversationFields(fields)
-        print("\(self.TAG) - setConversationFields: \(fields)")
+        debugLog("\(self.TAG) - setConversationFields: \(fields)")
     }
 
     func clearConversationFields() {
         Zendesk.instance?.messaging?.clearConversationFields()
-        print("\(self.TAG) - clearConversationFields")
+        debugLog("\(self.TAG) - clearConversationFields")
     }
 
     // ============================================================================
@@ -539,7 +539,7 @@ public class ZendeskMessaging: NSObject {
         chat.dismiss(animated: true) {
             flutterResult(nil)
         }
-        print("\(self.TAG) - closeMessaging")
+        debugLog("\(self.TAG) - closeMessaging")
     }
 
     func setHandledLinkHosts(_ hosts: [String]) {
@@ -557,7 +557,7 @@ public class ZendeskMessaging: NSObject {
     func setLocale(locale: String) {
         UserDefaults.standard.set([locale], forKey: "AppleLanguages")
         UserDefaults.standard.synchronize()
-        print("\(self.TAG) - setLocale: \(locale)")
+        debugLog("\(self.TAG) - setLocale: \(locale)")
     }
 
     // ============================================================================
@@ -568,7 +568,7 @@ public class ZendeskMessaging: NSObject {
     /// Call this when receiving a new APNs device token.
     func updatePushNotificationToken(_ deviceToken: Data) {
         PushNotifications.updatePushNotificationToken(deviceToken)
-        print("\(self.TAG) - updatePushNotificationToken: token updated")
+        debugLog("\(self.TAG) - updatePushNotificationToken: token updated")
     }
 
     /// Update the push notification token from a hex string (APNs format).
@@ -577,7 +577,7 @@ public class ZendeskMessaging: NSObject {
     func updatePushNotificationTokenString(_ token: String) {
         let hex = token.hasPrefix("0x") ? String(token.dropFirst(2)) : token
         guard hex.count.isMultiple(of: 2) else {
-            print("\(self.TAG) - updatePushNotificationTokenString: token length must be even hex")
+            debugLog("\(self.TAG) - updatePushNotificationTokenString: token length must be even hex")
             return
         }
         var data = Data(capacity: hex.count / 2)
@@ -585,14 +585,14 @@ public class ZendeskMessaging: NSObject {
         while idx < hex.endIndex {
             let next = hex.index(idx, offsetBy: 2)
             guard let byte = UInt8(hex[idx..<next], radix: 16) else {
-                print("\(self.TAG) - updatePushNotificationTokenString: invalid hex char")
+                debugLog("\(self.TAG) - updatePushNotificationTokenString: invalid hex char")
                 return
             }
             data.append(byte)
             idx = next
         }
         PushNotifications.updatePushNotificationToken(data)
-        print("\(self.TAG) - updatePushNotificationTokenString: token updated (\(data.count) bytes)")
+        debugLog("\(self.TAG) - updatePushNotificationTokenString: token updated (\(data.count) bytes)")
     }
 
     /// Check if a push notification should be displayed by Zendesk.
@@ -610,7 +610,7 @@ public class ZendeskMessaging: NSObject {
         @unknown default:
             result = "unknown"
         }
-        print("\(self.TAG) - shouldBeDisplayed: \(result)")
+        debugLog("\(self.TAG) - shouldBeDisplayed: \(result)")
         return result
     }
 
@@ -619,10 +619,10 @@ public class ZendeskMessaging: NSObject {
     func handleNotification(_ userInfo: [AnyHashable: Any]) -> Bool {
         let responsibility = PushNotifications.shouldBeDisplayed(userInfo)
         if responsibility == .messagingShouldDisplay {
-            print("\(self.TAG) - handleNotification: Zendesk notification detected")
+            debugLog("\(self.TAG) - handleNotification: Zendesk notification detected")
             return true
         } else {
-            print("\(self.TAG) - handleNotification: not a Zendesk notification")
+            debugLog("\(self.TAG) - handleNotification: not a Zendesk notification")
             return false
         }
     }
@@ -650,14 +650,14 @@ public class ZendeskMessaging: NSObject {
                         }
                         completion(true)
                     }
-                    print("\(self.TAG) - handleNotificationTap: opened messaging")
+                    debugLog("\(self.TAG) - handleNotificationTap: opened messaging")
                 } else {
-                    print("\(self.TAG) - handleNotificationTap: viewController is nil (app may have been killed)")
+                    debugLog("\(self.TAG) - handleNotificationTap: viewController is nil (app may have been killed)")
                     completion(false)
                 }
             }
         } else {
-            print("\(self.TAG) - handleNotificationTap: not a Zendesk notification")
+            debugLog("\(self.TAG) - handleNotificationTap: not a Zendesk notification")
             completion(false)
         }
     }

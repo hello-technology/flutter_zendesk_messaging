@@ -34,12 +34,15 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         switch method {
         case "initialize":
-            let channelKey: String = (arguments?["channelKey"] ?? "") as! String
+            guard let channelKey = arguments?["channelKey"] as? String, !channelKey.isEmpty else {
+                result(FlutterError(code: "invalid_argument", message: "channelKey is required", details: nil))
+                return
+            }
             zendeskMessaging?.initialize(channelKey: channelKey, flutterResult: result)
 
         case "show":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -52,7 +55,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "showConversation":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -71,7 +74,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "showConversationList":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -83,7 +86,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "startNewConversation":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -96,7 +99,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "loginUser":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -105,7 +108,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "logoutUser":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -113,7 +116,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "getCurrentUser":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -121,7 +124,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "getUnreadMessageCount":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -129,7 +132,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "getUnreadMessageCountForConversation":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -141,7 +144,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "listenUnreadMessages":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -150,7 +153,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "getConnectionStatus":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -164,7 +167,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "setConversationTags":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -174,7 +177,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "clearConversationTags":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -183,7 +186,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "setConversationFields":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -193,7 +196,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "clearConversationFields":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -202,7 +205,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "invalidate":
             if !isInitialized {
-                print("\(TAG) - Messaging is already on an invalid state\n")
+                debugLog("\(TAG) - Messaging is already on an invalid state\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -245,7 +248,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "updatePushNotificationToken":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }
@@ -274,7 +277,7 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
         case "handleNotificationTap":
             if !isInitialized {
-                print("\(TAG) - Messaging needs to be initialized first.\n")
+                debugLog("\(TAG) - Messaging needs to be initialized first.\n")
                 reportNotInitializedFlutterError(result: result)
                 return
             }

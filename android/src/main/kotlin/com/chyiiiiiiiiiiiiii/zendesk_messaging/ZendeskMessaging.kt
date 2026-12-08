@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -16,6 +15,7 @@ import zendesk.android.Zendesk
 import zendesk.android.ZendeskUser
 import zendesk.android.events.ZendeskEvent
 import zendesk.android.events.ZendeskEventListener
+import zendesk.android.events.exception.ZendeskJwtExpiredException
 import zendesk.android.messaging.Messaging
 import zendesk.android.messaging.MessagingDelegate
 import zendesk.android.messaging.MessagingScreen
@@ -84,315 +84,197 @@ class ZendeskMessaging(
     }
 
     private fun handleZendeskEvent(zendeskEvent: ZendeskEvent) {
-        when (zendeskEvent) {
+        val payload: Map<String, Any?> = when (zendeskEvent) {
             is ZendeskEvent.UnreadMessageCountChanged -> {
+                val totalUnreadCount = zendeskEvent.data.totalUnreadMessagesCount
                 // Legacy callback for backwards compatibility
-                channel.invokeMethod(
-                    EVENT_UNREAD_MESSAGES,
-                    mapOf("messages_count" to zendeskEvent.currentUnreadCount)
-                )
-                // New event system
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "unreadMessageCountChanged",
-                        "timestamp" to System.currentTimeMillis(),
-                        "totalUnreadCount" to zendeskEvent.currentUnreadCount
-                    )
+                channel.invokeMethod(EVENT_UNREAD_MESSAGES, mapOf("messages_count" to totalUnreadCount))
+                mapOf(
+                    "type" to "unreadMessageCountChanged",
+                    "timestamp" to zendeskEvent.timestamp,
+                    "totalUnreadCount" to totalUnreadCount,
+                    "conversationId" to zendeskEvent.data.conversationId,
+                    "conversationUnreadCount" to zendeskEvent.data.unreadCountInConversation,
                 )
             }
 
-            is ZendeskEvent.AuthenticationFailed -> {
-                val isJwtExpired = zendeskEvent.error.message?.contains("expired", ignoreCase = true) == true
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "authenticationFailed",
-                        "timestamp" to System.currentTimeMillis(),
-                        "errorCode" to "authentication_failed",
-                        "errorMessage" to (zendeskEvent.error.message ?: "Unknown error"),
-                        "isJwtExpired" to isJwtExpired
-                    )
-                )
-            }
+            is ZendeskEvent.AuthenticationFailed -> mapOf(
+                "type" to "authenticationFailed",
+                "timestamp" to System.currentTimeMillis(),
+                "errorCode" to "authentication_failed",
+                "errorMessage" to (zendeskEvent.error.message ?: "Unknown error"),
+                "isJwtExpired" to (zendeskEvent.error is ZendeskJwtExpiredException),
+            )
 
-            is ZendeskEvent.FieldValidationFailed -> {
-                val errorMessages = zendeskEvent.errors.map { it.toString() }
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "fieldValidationFailed",
-                        "timestamp" to System.currentTimeMillis(),
-                        "errors" to errorMessages
-                    )
-                )
-            }
+            is ZendeskEvent.FieldValidationFailed -> mapOf(
+                "type" to "fieldValidationFailed",
+                "timestamp" to System.currentTimeMillis(),
+                "errors" to zendeskEvent.errors.map { it.toString() },
+            )
 
             is ZendeskEvent.ConnectionStatusChanged -> {
                 // CONNECTED_REALTIME -> "connectedrealtime", the form Dart parses
                 lastConnectionStatus = zendeskEvent.connectionStatus.name.lowercase().replace("_", "")
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "connectionStatusChanged",
-                        "timestamp" to System.currentTimeMillis(),
-                        "status" to lastConnectionStatus
-                    )
+                mapOf(
+                    "type" to "connectionStatusChanged",
+                    "timestamp" to System.currentTimeMillis(),
+                    "status" to lastConnectionStatus,
                 )
             }
 
-            is ZendeskEvent.SendMessageFailed -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "sendMessageFailed",
-                        "timestamp" to System.currentTimeMillis(),
-                        "errorMessage" to (zendeskEvent.cause.message ?: "Unknown error")
-                    )
-                )
-            }
+            is ZendeskEvent.SendMessageFailed -> mapOf(
+                "type" to "sendMessageFailed",
+                "timestamp" to System.currentTimeMillis(),
+                "errorMessage" to (zendeskEvent.cause.message ?: "Unknown error"),
+            )
 
-            is ZendeskEvent.ConversationAdded -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "conversationAdded",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to zendeskEvent.conversationId
-                    )
-                )
-            }
+            is ZendeskEvent.ConversationAdded -> mapOf(
+                "type" to "conversationAdded",
+                "timestamp" to System.currentTimeMillis(),
+                "conversationId" to zendeskEvent.conversationId,
+            )
 
-            is ZendeskEvent.ConversationStarted -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "conversationStarted",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to zendeskEvent.conversationId
-                    )
-                )
-            }
+            is ZendeskEvent.ConversationStarted -> mapOf(
+                "type" to "conversationStarted",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.conversationId,
+            )
 
-            is ZendeskEvent.ConversationOpened -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "conversationOpened",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to zendeskEvent.conversationId
-                    )
-                )
-            }
+            is ZendeskEvent.ConversationOpened -> mapOf(
+                "type" to "conversationOpened",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.conversationId,
+            )
 
-            is ZendeskEvent.MessagesShown -> {
-                val messagesData = zendeskEvent.messages.map { message ->
-                    mapOf(
-                        "id" to message.id,
-                        "conversationId" to zendeskEvent.conversationId
-                    )
-                }
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "messagesShown",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to zendeskEvent.conversationId,
-                        "messages" to messagesData
-                    )
-                )
-            }
+            is ZendeskEvent.MessagesShown -> mapOf(
+                "type" to "messagesShown",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.conversationId,
+                "messages" to zendeskEvent.messages.map { message ->
+                    mapOf("id" to message.id, "conversationId" to zendeskEvent.conversationId)
+                },
+            )
 
-            is ZendeskEvent.ProactiveMessageDisplayed -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "proactiveMessageDisplayed",
-                        "timestamp" to System.currentTimeMillis(),
-                        "proactiveMessageId" to "",
-                        "campaignId" to null
-                    )
-                )
-            }
+            is ZendeskEvent.ProactiveMessageDisplayed -> mapOf(
+                "type" to "proactiveMessageDisplayed",
+                "timestamp" to zendeskEvent.timestamp,
+                "proactiveMessageId" to zendeskEvent.data.proactiveMessageId.toString(),
+                "campaignId" to zendeskEvent.data.campaignId,
+            )
 
-            is ZendeskEvent.ProactiveMessageClicked -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "proactiveMessageClicked",
-                        "timestamp" to System.currentTimeMillis(),
-                        "proactiveMessageId" to "",
-                        "campaignId" to null
-                    )
-                )
-            }
+            is ZendeskEvent.ProactiveMessageClicked -> mapOf(
+                "type" to "proactiveMessageClicked",
+                "timestamp" to zendeskEvent.timestamp,
+                "proactiveMessageId" to zendeskEvent.data.proactiveMessageId.toString(),
+                "campaignId" to zendeskEvent.data.campaignId,
+            )
 
-            is ZendeskEvent.ConversationWithAgentRequested -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "conversationWithAgentRequested",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to ""
-                    )
-                )
-            }
+            is ZendeskEvent.ConversationWithAgentRequested -> mapOf(
+                "type" to "conversationWithAgentRequested",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.data.conversationId,
+            )
 
-            is ZendeskEvent.ConversationServedByAgent -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "conversationServedByAgent",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to ""
-                    )
-                )
-            }
+            is ZendeskEvent.ConversationAgentAssigned -> mapOf(
+                "type" to "conversationWithAgentAssigned",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.data.conversationId,
+            )
 
-            is ZendeskEvent.MessagingOpened -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "messagingOpened",
-                        "timestamp" to System.currentTimeMillis()
-                    )
-                )
-            }
+            is ZendeskEvent.ConversationServedByAgent -> mapOf(
+                "type" to "conversationServedByAgent",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.data.conversationId,
+                "agentId" to zendeskEvent.data.agentId,
+            )
 
-            is ZendeskEvent.MessagingClosed -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "messagingClosed",
-                        "timestamp" to System.currentTimeMillis()
-                    )
-                )
-            }
+            is ZendeskEvent.MessagingOpened -> mapOf(
+                "type" to "messagingOpened",
+                "timestamp" to zendeskEvent.timestamp,
+            )
 
-            is ZendeskEvent.NewConversationButtonClicked -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "newConversationButtonClicked",
-                        "timestamp" to System.currentTimeMillis()
-                    )
-                )
-            }
+            is ZendeskEvent.MessagingClosed -> mapOf(
+                "type" to "messagingClosed",
+                "timestamp" to zendeskEvent.timestamp,
+            )
 
-            is ZendeskEvent.PostbackButtonClicked -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "postbackButtonClicked",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to "",
-                        "actionName" to ""
-                    )
-                )
-            }
+            is ZendeskEvent.NewConversationButtonClicked -> mapOf(
+                "type" to "newConversationButtonClicked",
+                "timestamp" to zendeskEvent.timestamp,
+            )
 
-            is ZendeskEvent.ConversationExtensionOpened -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "conversationExtensionOpened",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to "",
-                        "extensionUrl" to ""
-                    )
-                )
-            }
+            is ZendeskEvent.PostbackButtonClicked -> mapOf(
+                "type" to "postbackButtonClicked",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.data.conversationId,
+                "actionName" to zendeskEvent.data.actionName,
+            )
 
-            is ZendeskEvent.ConversationExtensionDisplayed -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "conversationExtensionDisplayed",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to "",
-                        "extensionUrl" to ""
-                    )
-                )
-            }
+            is ZendeskEvent.ConversationExtensionOpened -> mapOf(
+                "type" to "conversationExtensionOpened",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.data.conversationId,
+                "extensionUrl" to zendeskEvent.data.url,
+            )
 
-            is ZendeskEvent.ArticleBrowserClicked -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "articleBrowserClicked",
-                        "timestamp" to System.currentTimeMillis(),
-                        "articleUrl" to ""
-                    )
-                )
-            }
+            is ZendeskEvent.ConversationExtensionDisplayed -> mapOf(
+                "type" to "conversationExtensionDisplayed",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.data.conversationId,
+                "extensionUrl" to zendeskEvent.data.url,
+            )
 
-            is ZendeskEvent.ArticleClicked -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "articleClicked",
-                        "timestamp" to System.currentTimeMillis(),
-                        "articleUrl" to "",
-                        "conversationId" to ""
-                    )
-                )
-            }
+            is ZendeskEvent.ArticleBrowserClicked -> mapOf(
+                "type" to "articleBrowserClicked",
+                "timestamp" to zendeskEvent.timestamp,
+                "articleUrl" to zendeskEvent.data.url,
+            )
 
-            is ZendeskEvent.NotificationDisplayed -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "notificationDisplayed",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to ""
-                    )
-                )
-            }
+            // The SDK reports an article id and title here, not a URL.
+            is ZendeskEvent.ArticleClicked -> mapOf(
+                "type" to "articleClicked",
+                "timestamp" to zendeskEvent.timestamp,
+            )
 
-            is ZendeskEvent.NotificationOpened -> {
-                channel.invokeMethod(
-                    EVENT_ZENDESK_EVENT,
-                    mapOf(
-                        "type" to "notificationOpened",
-                        "timestamp" to System.currentTimeMillis(),
-                        "conversationId" to ""
-                    )
-                )
-            }
+            is ZendeskEvent.NotificationDisplayed -> mapOf(
+                "type" to "notificationDisplayed",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.data.conversationId,
+            )
+
+            is ZendeskEvent.NotificationOpened -> mapOf(
+                "type" to "notificationOpened",
+                "timestamp" to zendeskEvent.timestamp,
+                "conversationId" to zendeskEvent.data.conversationId,
+            )
 
             else -> {
-                // Default branch for forward compatibility with Zendesk SDK and its `ZendeskEvent` expansion
-                println("$TAG - Unknown event type: $zendeskEvent")
+                // Forward compatibility with new SDK event types
+                debugLog("$TAG - Unknown event type: $zendeskEvent")
+                return
             }
         }
+        channel.invokeMethod(EVENT_ZENDESK_EVENT, payload)
     }
 
     fun initialize(channelKey: String, result: MethodChannel.Result) {
-        // Zendesk.initialize requires an Activity. Guard against a null
-        // Activity (background isolate / terminated state) so callers get a
-        // clean error instead of a NullPointerException. Push display does
-        // not need initialize — use shouldBeDisplayed/handleNotification.
-        val currentActivity = plugin.activity ?: run {
-            println("$TAG - initialize skipped: no Activity in this context")
-            result.error(
-                "no_activity",
-                "Zendesk.initialize requires an Activity and cannot run without one",
-                null,
-            )
+        // Zendesk.initialize takes a Context; the application context also works with no Activity attached.
+        val context = plugin.applicationContext ?: plugin.activity ?: run {
+            result.error("no_context", "Zendesk.initialize needs a Context", null)
             return
         }
         Zendesk.initialize(
-            currentActivity,
+            context,
             channelKey,
             successCallback = { value ->
                 plugin.isInitialized = true
                 applyLinkDelegate()
-                println("$TAG - initialize success - $value")
+                debugLog("$TAG - initialize success - $value")
                 result.success(null)
             },
             failureCallback = { error ->
                 plugin.isInitialized = false
-                println("$TAG - initialize failure - $error")
+                debugLog("$TAG - initialize failure - $error")
                 result.error("initialize_error", error.message, null)
             },
             messagingFactory = DefaultMessagingFactory()
@@ -405,7 +287,7 @@ class ZendeskMessaging(
         lastConnectionStatus = "unknown"
         plugin.isInitialized = false
         plugin.isLoggedIn = false
-        println("$TAG - invalidated")
+        debugLog("$TAG - invalidated")
     }
 
     fun show(exitAction: String?) {
@@ -414,7 +296,7 @@ class ZendeskMessaging(
             activity,
             MessagingScreen.MostRecentActiveConversation(onExit = resolveExitAction(exitAction))
         )
-        println("$TAG - show")
+        debugLog("$TAG - show")
     }
 
     fun showConversation(conversationId: String, exitAction: String?, isClosed: Boolean) {
@@ -426,7 +308,7 @@ class ZendeskMessaging(
         if (isClosed) {
             scheduleComposerHide(activity.application)
         }
-        println("$TAG - showConversation: $conversationId (isClosed: $isClosed)")
+        debugLog("$TAG - showConversation: $conversationId (isClosed: $isClosed)")
     }
 
     fun showConversationList() {
@@ -435,7 +317,7 @@ class ZendeskMessaging(
             activity,
             MessagingScreen.ConversationsList
         )
-        println("$TAG - showConversationList")
+        debugLog("$TAG - showConversationList")
     }
 
     fun startNewConversation(exitAction: String?) {
@@ -444,7 +326,7 @@ class ZendeskMessaging(
             activity,
             MessagingScreen.NewConversation(onExit = resolveExitAction(exitAction))
         )
-        println("$TAG - startNewConversation")
+        debugLog("$TAG - startNewConversation")
     }
 
     private fun resolveExitAction(exitAction: String?): MessagingScreen.ExitAction =
@@ -486,7 +368,7 @@ class ZendeskMessaging(
      */
     private fun retryHideComposer(activity: Activity, attemptsLeft: Int) {
         if (attemptsLeft <= 0) {
-            Log.w(TAG, "retryHideComposer — gave up after all attempts")
+            debugLog("retryHideComposer — gave up after all attempts")
             return
         }
         val decorView = activity.window?.decorView ?: return
@@ -531,10 +413,10 @@ class ZendeskMessaging(
                 (editText.parent as? View)?.visibility = View.GONE
             }
 
-            Log.d(TAG, "tryHideComposer — composer hidden successfully")
+            debugLog("tryHideComposer — composer hidden successfully")
             true
         } catch (e: Exception) {
-            Log.w(TAG, "tryHideComposer — error: ${e.message}")
+            debugLog("tryHideComposer — error: ${e.message}")
             false
         }
     }
@@ -553,7 +435,7 @@ class ZendeskMessaging(
         try {
             Zendesk.instance.messaging.getUnreadMessageCount()
         } catch (error: Throwable) {
-            println("$TAG - getUnreadMessageCount error: ${error.message}")
+            debugLog("$TAG - getUnreadMessageCount error: ${error.message}")
             0
         }
 
@@ -561,18 +443,18 @@ class ZendeskMessaging(
         try {
             Zendesk.instance.messaging.getUnreadMessageCount(conversationId)
         } catch (error: Throwable) {
-            println("$TAG - getUnreadMessageCountForConversation error: ${error.message}")
+            debugLog("$TAG - getUnreadMessageCountForConversation error: ${error.message}")
             0
         }
 
     fun setConversationTags(tags: List<String>) {
         Zendesk.instance.messaging.setConversationTags(tags)
-        println("$TAG - setConversationTags: $tags")
+        debugLog("$TAG - setConversationTags: $tags")
     }
 
     fun clearConversationTags() {
         Zendesk.instance.messaging.clearConversationTags()
-        println("$TAG - clearConversationTags")
+        debugLog("$TAG - clearConversationTags")
     }
 
     fun loginUser(jwt: String, result: MethodChannel.Result) {
@@ -587,10 +469,10 @@ class ZendeskMessaging(
                         "authenticationType" to getAuthenticationType(user)
                     )
                 )
-                println("$TAG - loginUser success")
+                debugLog("$TAG - loginUser success")
             },
             { error ->
-                println("$TAG - Login failure : ${error.message}")
+                debugLog("$TAG - Login failure : ${error.message}")
                 result.error("login_error", error.message, null)
             }
         )
@@ -601,10 +483,10 @@ class ZendeskMessaging(
             successCallback = {
                 plugin.isLoggedIn = false
                 result.success(null)
-                println("$TAG - logoutUser success")
+                debugLog("$TAG - logoutUser success")
             },
             failureCallback = { error ->
-                println("$TAG - Logout failure : ${error.message}")
+                debugLog("$TAG - Logout failure : ${error.message}")
                 result.error("logout_error", error.message, null)
             }
         )
@@ -626,7 +508,7 @@ class ZendeskMessaging(
                 }
             }
         } catch (error: Throwable) {
-            println("$TAG - getCurrentUser error: ${error.message}")
+            debugLog("$TAG - getCurrentUser error: ${error.message}")
             result.success(null)
         }
     }
@@ -648,7 +530,7 @@ class ZendeskMessaging(
         if (eventListenerRegistered) return
         Zendesk.instance.addEventListener(zendeskEventListener)
         eventListenerRegistered = true
-        println("$TAG - listenMessageCountChanged - Event listener added")
+        debugLog("$TAG - listenMessageCountChanged - Event listener added")
     }
 
     private fun removeEventListener() {
@@ -659,12 +541,12 @@ class ZendeskMessaging(
 
     fun setConversationFields(fields: Map<String, String>) {
         Zendesk.instance.messaging.setConversationFields(fields)
-        println("$TAG - setConversationFields: $fields")
+        debugLog("$TAG - setConversationFields: $fields")
     }
 
     fun clearConversationFields() {
         Zendesk.instance.messaging.clearConversationFields()
-        println("$TAG - clearConversationFields")
+        debugLog("$TAG - clearConversationFields")
     }
 
     // ============================================================================
@@ -673,7 +555,7 @@ class ZendeskMessaging(
 
     fun closeMessaging() {
         sdkActivities.toList().forEach { it.finish() }
-        println("$TAG - closeMessaging")
+        debugLog("$TAG - closeMessaging")
     }
 
     fun setHandledLinkHosts(hosts: List<String>) {
@@ -708,7 +590,7 @@ class ZendeskMessaging(
             @Suppress("DEPRECATION")
             activity.resources.updateConfiguration(config, activity.resources.displayMetrics)
         }
-        println("$TAG - setLocale: $locale")
+        debugLog("$TAG - setLocale: $locale")
     }
 
     // ============================================================================
@@ -722,9 +604,9 @@ class ZendeskMessaging(
     fun updatePushNotificationToken(token: String) {
         try {
             PushNotifications.updatePushNotificationToken(token)
-            println("$TAG - updatePushNotificationToken: token updated")
+            debugLog("$TAG - updatePushNotificationToken: token updated")
         } catch (error: Throwable) {
-            println("$TAG - updatePushNotificationToken error: ${error.message}")
+            debugLog("$TAG - updatePushNotificationToken error: ${error.message}")
             throw error
         }
     }
@@ -742,10 +624,10 @@ class ZendeskMessaging(
                 PushResponsibility.NOT_FROM_MESSAGING -> "not_from_messaging"
                 else -> "unknown"
             }
-            println("$TAG - shouldBeDisplayed: $result")
+            debugLog("$TAG - shouldBeDisplayed: $result")
             result
         } catch (error: Throwable) {
-            println("$TAG - shouldBeDisplayed error: ${error.message}")
+            debugLog("$TAG - shouldBeDisplayed error: ${error.message}")
             "unknown"
         }
     }
@@ -759,14 +641,14 @@ class ZendeskMessaging(
             val responsibility = PushNotifications.shouldBeDisplayed(messageData)
             if (responsibility == PushResponsibility.MESSAGING_SHOULD_DISPLAY) {
                 PushNotifications.displayNotification(context, messageData)
-                println("$TAG - handleNotification: notification displayed")
+                debugLog("$TAG - handleNotification: notification displayed")
                 true
             } else {
-                println("$TAG - handleNotification: not a Zendesk notification")
+                debugLog("$TAG - handleNotification: not a Zendesk notification")
                 false
             }
         } catch (error: Throwable) {
-            println("$TAG - handleNotification error: ${error.message}")
+            debugLog("$TAG - handleNotification error: ${error.message}")
             false
         }
     }
@@ -784,12 +666,12 @@ class ZendeskMessaging(
                     plugin.activity!!,
                     MessagingScreen.MostRecentActiveConversation()
                 )
-                println("$TAG - handleNotificationTap: opened messaging")
+                debugLog("$TAG - handleNotificationTap: opened messaging")
             } else {
-                println("$TAG - handleNotificationTap: not a Zendesk notification")
+                debugLog("$TAG - handleNotificationTap: not a Zendesk notification")
             }
         } catch (error: Throwable) {
-            println("$TAG - handleNotificationTap error: ${error.message}")
+            debugLog("$TAG - handleNotificationTap error: ${error.message}")
             throw error
         }
     }
