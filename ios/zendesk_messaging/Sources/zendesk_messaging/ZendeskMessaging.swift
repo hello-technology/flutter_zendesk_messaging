@@ -22,6 +22,7 @@ public class ZendeskMessaging: NSObject {
     private var handledLinkHosts: Set<String> = []
 
     private static let composerHideRetryInterval: TimeInterval = 0.15
+    private static let composerHideMaxAttempts = 50
 
     init(flutterPlugin: ZendeskMessagingPlugin, channel: FlutterMethodChannel) {
         self.zendeskPlugin = flutterPlugin
@@ -36,7 +37,6 @@ public class ZendeskMessaging: NSObject {
     }
 
     func initialize(channelKey: String, flutterResult: @escaping FlutterResult) {
-        print("\(self.TAG) - Channel Key - \(channelKey)\n")
         Zendesk.initialize(withChannelKey: channelKey, messagingFactory: DefaultMessagingFactory()) { result in
             DispatchQueue.main.async {
                 if case let .failure(error) = result {
@@ -142,7 +142,7 @@ public class ZendeskMessaging: NSObject {
         let presentMessaging = {
             rootViewController.present(navController, animated: true) { [weak self, weak navController] in
                 if readOnly, let navController = navController {
-                    self?.forceHideComposerContinuously(in: navController)
+                    self?.retryReadOnly(in: navController, attemptsLeft: ZendeskMessaging.composerHideMaxAttempts)
                 }
             }
         }
@@ -157,17 +157,6 @@ public class ZendeskMessaging: NSObject {
         }
     }
 
-    // Hides the composer so a closed conversation stays read-only.
-    private func forceHideComposerContinuously(in vc: UIViewController) {
-        // Immediate attempt
-        retryReadOnly(in: vc, attemptsLeft: 50)
-
-        // Re-apply every second while the screen is alive; the SDK can re-layout it
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self, weak vc] in
-            guard let self = self, let vc = vc else { return }
-            self.forceHideComposerContinuously(in: vc)
-        }
-    }
     // MARK: - Composer Hiding
     //
     // The Zendesk SDK's internal framework determines which UIKit input type
@@ -650,6 +639,7 @@ public class ZendeskMessaging: NSObject {
                 }
                 if let vc = viewController, let rootVC = rootViewController {
                     let navController = MessagingNavigationController(rootViewController: vc)
+                    self.messagingNavController = navController
                     DispatchQueue.main.async {
                         if let presentedVC = rootVC.presentedViewController {
                             presentedVC.dismiss(animated: true) {

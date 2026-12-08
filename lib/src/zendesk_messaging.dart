@@ -963,11 +963,6 @@ class ZendeskMessaging {
         final event = ZendeskEventParser.parse(arguments);
         if (event != null) {
           _eventController.add(event);
-
-          // Also emit to legacy stream for backwards compatibility
-          if (event is UnreadMessageCountChanged) {
-            _unreadMessagesCountController.add(event.totalUnreadCount);
-          }
         }
     }
   }

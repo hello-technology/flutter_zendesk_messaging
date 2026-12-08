@@ -308,12 +308,11 @@ public class ZendeskMessagingPlugin: NSObject, FlutterPlugin {
 
     private func getRootViewController() -> UIViewController? {
         // Scene-based window resolution (supports UISceneDelegate)
-        let windowScene = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first(where: { $0.activationState == .foregroundActive })
-            ?? UIApplication.shared.connectedScenes
-                .compactMap { $0 as? UIWindowScene }
-                .first(where: { $0.activationState == .foregroundInactive })
+        let windowScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        // A scene-based app has no delegate window, so a scene that is not foreground yet still beats nil.
+        let windowScene = windowScenes.first(where: { $0.activationState == .foregroundActive })
+            ?? windowScenes.first(where: { $0.activationState == .foregroundInactive })
+            ?? windowScenes.first
 
         if let windowScene = windowScene {
             let keyWindow = windowScene.windows.first(where: { $0.isKeyWindow })

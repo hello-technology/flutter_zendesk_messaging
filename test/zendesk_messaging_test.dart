@@ -8,6 +8,17 @@ void main() {
   const channel = MethodChannel('zendesk_messaging');
   final List<MethodCall> log = [];
 
+  Future<void> simulateNative(String method, Object? arguments) async {
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+      'zendesk_messaging',
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall(method, arguments),
+      ),
+      (_) {},
+    );
+  }
+
   setUp(() {
     log.clear();
     // Disable logging during tests
@@ -307,17 +318,6 @@ void main() {
   });
 
   group('Handled link hosts', () {
-    Future<void> simulateNative(String method, Object? arguments) async {
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-        'zendesk_messaging',
-        const StandardMethodCodec().encodeMethodCall(
-          MethodCall(method, arguments),
-        ),
-        (_) {},
-      );
-    }
-
     setUp(() async {
       // The native-to-Dart handler is registered by initialize().
       await ZendeskMessaging.initialize(
@@ -383,6 +383,49 @@ void main() {
       await pumpEventQueue();
 
       expect(taps, isEmpty);
+    });
+  });
+
+  group('Unread count streams', () {
+    setUp(() async {
+      // The native-to-Dart handler is registered by initialize().
+      await ZendeskMessaging.initialize(
+        androidChannelKey: 'android_key',
+        iosChannelKey: 'ios_key',
+      );
+    });
+
+    test('legacy stream emits each count once', () async {
+      final counts = <int>[];
+      final subscription =
+          ZendeskMessaging.unreadMessagesCountStream.listen(counts.add);
+      addTearDown(subscription.cancel);
+
+      await simulateNative('unread_messages', {'messages_count': 3});
+      await simulateNative('zendesk_event', {
+        'type': 'unreadMessageCountChanged',
+        'timestamp': 0,
+        'totalUnreadCount': 3,
+      });
+      await pumpEventQueue();
+
+      expect(counts, [3]);
+    });
+
+    test('event stream still gets the count', () async {
+      final events = <ZendeskEvent>[];
+      final subscription = ZendeskMessaging.eventStream.listen(events.add);
+      addTearDown(subscription.cancel);
+
+      await simulateNative('zendesk_event', {
+        'type': 'unreadMessageCountChanged',
+        'timestamp': 0,
+        'totalUnreadCount': 3,
+      });
+      await pumpEventQueue();
+
+      final event = events.single as UnreadMessageCountChanged;
+      expect(event.totalUnreadCount, 3);
     });
   });
 
