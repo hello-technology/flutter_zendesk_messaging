@@ -1,3 +1,16 @@
+## 4.0.0 (HelloApp fork)
+
+Upstream 3.7.1 plus the fork changes below. The fork now has its own version line, so its tags never collide with upstream tags.
+
+- iOS (Swift Package Manager): the sibling Zendesk packages are pinned to the versions `ZendeskSDKMessaging` 2.41.0 resolves with, so a fresh resolve builds.
+- iOS: a closed conversation hides its composer once per open, with a single retry chain, instead of re-running every second.
+- iOS: a chat opened from a push tap is also dismissed when the app enters the background.
+- iOS: a scene-based app gets a root view controller even when no scene is in the foreground yet.
+- Android: `logoutUser()` keeps the event listener, as iOS does, so unread and conversation events keep coming.
+- The legacy `unreadMessagesCountStream` emits each count once; it was fed by both native callbacks.
+- The channel key is no longer printed on initialize.
+- CI runs on every push and pull request, not only on `main` / `master`.
+
 ## 3.6.2 (HelloApp fork)
 
 - Android: apply the Kotlin plugin when the app runs AGP 9 with `android.builtInKotlin=false`; otherwise the `kotlin {}` block fails to evaluate.

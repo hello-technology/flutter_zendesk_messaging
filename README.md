@@ -27,7 +27,7 @@ A Flutter plugin for integrating Zendesk Messaging SDK into your mobile applicat
 
 | Platform | Minimum Version |
 |----------|----------------|
-| iOS | 14.0 |
+| iOS | 16.0 |
 | Android | API 21 (minSdk) |
 | Dart | 3.6.0 |
 | Flutter | 3.27.0 |
@@ -57,10 +57,10 @@ allprojects {
 
 ### iOS Setup
 
-Update your `ios/Podfile` to target iOS 14.0:
+Update your `ios/Podfile` to target iOS 16.0:
 
 ```ruby
-platform :ios, '14.0'
+platform :ios, '16.0'
 ```
 
 Then run:
@@ -71,7 +71,7 @@ cd ios && pod install
 
 #### Swift Package Manager
 
-This plugin also supports [Swift Package Manager](https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers). If your app has migrated to SPM, no extra setup is required — just make sure your app's iOS deployment target is at least 14.0. CocoaPods remains fully supported, so existing apps need no changes.
+This plugin also supports [Swift Package Manager](https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers). If your app has migrated to SPM, no extra setup is required — just make sure your app's iOS deployment target is at least 16.0. CocoaPods remains fully supported, so existing apps need no changes.
 
 ## Quick Start
 
@@ -642,6 +642,7 @@ await ZendeskMessaging.listenUnreadMessages();
 
 | Plugin | Android SDK | iOS SDK |
 |--------|-------------|---------|
+| 4.0.0 (HelloApp fork) | 2.40.0 | 2.41.0 |
 | 3.5.0 – 3.7.1 | 2.40.0 | 2.39.0 |
 | 3.1.0 – 3.4.0 | 2.36.1 | 2.36.0 |
 | 3.0.0 | 2.36.1 | 2.36.0 |
