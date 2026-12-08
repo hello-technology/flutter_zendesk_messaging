@@ -14,6 +14,28 @@ Upstream 3.6.0 plus:
 - `ZendeskMessaging.dispose()` closes the event streams.
 - iOS: ZendeskSDKMessaging 2.41.0 and minimum iOS 16.0. 2.39.0's Swift package declares iOS 12 while its dependencies need iOS 16, which fails Xcode's target integrity check.
 
+## 3.7.1
+
+### Bug Fixes
+
+- **iOS (Swift Package Manager)**: Fix the build failing with "requires minimum
+  platform version 16.0" on a fresh package resolution, whatever the app's
+  deployment target. `ZendeskSDKMessaging` 2.39.0 depends on its sibling packages
+  with open version ranges, and their newer releases require iOS 16. The plugin
+  now pins them to the versions CocoaPods resolves, so the minimum stays iOS 14
+  (#110).
+
+## 3.7.0
+
+### Features
+
+- **Links**: `setHandledLinkHosts()` and `onLinkTapped` let the app take over
+  links tapped in the chat, by host, on Android and iOS. A listed host is not
+  opened by the SDK and its URL goes to `onLinkTapped`; any other link opens as
+  before. Nothing changes unless you call it.
+- **Links**: `closeMessaging()` closes the messaging UI, so a screen opened from
+  a link is not left behind the chat.
+
 ## 3.6.0
 
 ### Behavior Changes
